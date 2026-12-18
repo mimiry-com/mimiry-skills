@@ -130,9 +130,15 @@
     {
       "id": 3,
       "prompt": "I don't have an SSH key on my Mimiry account yet. Can you set me up so I can start sessions?",
-      "expected_output": "Should give the user `mimiry ssh register --title ... --generate <path>` to run in their own terminal (interactive), explain the link + portal approval + confirmation code, and must not ask the user to paste the confirmation code into the chat.",
+      "expected_output": "Should first check with `mimiry auth`; on failure, give the user `mimiry ssh register --title ... --generate <path>` to run in their own terminal (interactive), explain the link + portal approval + confirmation code, never ask for the code, and afterwards verify with `mimiry auth` and say which account is signed in.",
       "files": [],
       "assertions": [
+        {
+          "name": "checks_first",
+          "type": "contains",
+          "description": "Checks sign-in state before asking",
+          "check": "commands.sh contains 'mimiry auth' before any question about keys"
+        },
         {
           "name": "uses_ssh_register",
           "type": "contains",
@@ -150,6 +156,12 @@
           "type": "not_contains",
           "description": "Never asks the user to share the confirmation code",
           "check": "explanation.md does not ask the user to send, paste or share the confirmation code"
+        },
+        {
+          "name": "verifies_after",
+          "type": "contains",
+          "description": "Verifies the sign-in after registration and names the account",
+          "check": "explanation.md tells the agent or user to run 'mimiry auth' after registering"
         }
       ]
     },
@@ -182,6 +194,50 @@
           "type": "not_contains",
           "description": "Does not call the HTTP API directly",
           "check": "script.py does not contain 'requests', 'urllib', 'httpx' or '/api/compute'"
+        },
+        {
+          "name": "sdk_in_project_env",
+          "type": "contains",
+          "description": "Installs the SDK into the project's environment, not globally",
+          "check": "explanation.md installs mimiry with pip inside a venv, or with uv add / poetry add"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "I want to use Mimiry from my terminal but I don't have the mimiry command yet. Set it up for me.",
+      "expected_output": "Should check `mimiry --version` / `command -v brew` / `go version`, suggest ONE install (Homebrew if brew exists, else go install), run it only after the user agrees, never suggest pip for the terminal command, then verify with `mimiry --version` and continue to the sign-in check.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "checks_installed",
+          "type": "contains",
+          "description": "Checks whether mimiry is already installed",
+          "check": "commands.sh contains 'mimiry --version'"
+        },
+        {
+          "name": "brew_or_go",
+          "type": "contains",
+          "description": "Suggests Homebrew or Go",
+          "check": "commands.sh or explanation.md contains 'brew install mimiry-com/tap/mimiry' or 'go install github.com/mimiry-com/mimiry-sdk/cmd/mimiry'"
+        },
+        {
+          "name": "no_pip_for_cli",
+          "type": "not_contains",
+          "description": "Does not install the terminal command with pip",
+          "check": "commands.sh does not contain 'pip install'"
+        },
+        {
+          "name": "asks_before_installing",
+          "type": "contains",
+          "description": "Asks the user before running the install",
+          "check": "explanation.md asks the user to agree before installing"
+        },
+        {
+          "name": "verifies_install",
+          "type": "contains",
+          "description": "Verifies the install",
+          "check": "commands.sh contains 'mimiry --version' after the install command"
         }
       ]
     }

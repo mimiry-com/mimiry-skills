@@ -41,35 +41,72 @@ The skill covers:
 
 ## Part 1: Setup
 
-### Is `mimiry` installed?
+Setup is two steps, each done the same way: **check** first, **ask** only when
+the check says something is missing, **guide** the user through it, then
+**verify**. A user who is already set up is asked nothing.
+
+### Step 1: the `mimiry` command
+
+**Check:**
 
 ```bash
-mimiry --version
+mimiry --version && command -v mimiry
 ```
 
-If not, install it with one of these (any one is enough):
+If both succeed, look at the path `command -v` printed. If it is inside a
+Python environment (a `venv`, `.venv`, conda or `site-packages` directory, or
+`$VIRTUAL_ENV`), the `mimiry` on the PATH came from `pip` and is only there
+while that environment is active. Say so once, in a sentence: a Homebrew or Go
+install would be the same in every terminal. Then carry on; do not reinstall
+anything. Both copies share the sign-in state in `~/.mimiry/`, and the
+platform asks an outdated copy to update.
 
-```bash
-brew trust mimiry-com/tap && brew install mimiry-com/tap/mimiry   # macOS or Linux
-pip install mimiry                                                 # Python 3.11+, also installs the Python SDK
-go install github.com/mimiry-com/mimiry-sdk/cmd/mimiry@latest     # Go 1.26+
-```
+**Ask:** if `mimiry` is not found, tell the user it is needed and suggest the
+**one** install that fits their machine. Run it only after they agree:
 
-Binaries for Linux and macOS are also on the
-[releases page](https://github.com/mimiry-com/mimiry-sdk/releases). Windows is
-not supported yet.
+| The machine has | Suggest |
+|---|---|
+| `brew` (`command -v brew`) | `brew trust mimiry-com/tap && brew install mimiry-com/tap/mimiry` |
+| `go` 1.26 or later (`go version`), and no `brew` | `go install github.com/mimiry-com/mimiry-sdk/cmd/mimiry@latest` |
+| neither | Tell the user that either Homebrew or Go is needed, and let them choose and install it. Do not install a package manager or a toolchain yourself. |
+
+**The terminal command is installed with Homebrew or Go, never with `pip`.**
+`pip install mimiry` installs the Python SDK into whichever Python environment
+is active, so the `mimiry` command it adds belongs to that environment alone.
+`pip` is for Python projects, in that project's own environment (Part 5).
+
+Homebrew also sets up tab completion and upgrades with `brew upgrade`. After
+`go install`, the binary is in `$(go env GOPATH)/bin`, which must be on the
+user's PATH; if `mimiry` is still not found, tell them that. Windows is not
+supported yet.
+
+**Verify:** `mimiry --version` again.
 
 `mimiry` needs nothing else: no `curl`, `jq`, `openssl` or `ssh-keygen`. Only
 `mimiry session ssh` uses the user's OpenSSH client.
 
-### Signing in
+### Step 2: signing in
 
-Ask the user:
+**Check:**
+
+```bash
+mimiry auth
+```
+
+With no flags it signs in with the key it remembers and prints
+`Signed in to <host> as <account>`. If it does, setup is done: say who the user
+is signed in as and move on. If it fails, read the message. "Name the host"
+means this machine has signed in to a host other than `platform` before, so
+none is chosen for it: ask the user which host they mean (normally
+`platform`), and pass it as `--host` on this and every later command.
+Otherwise, ask.
+
+**Ask:**
 
 > Do you have an SSH key registered on your Mimiry account? If so, where is it?
 
-**They have one.** Sign in once, with the key path they give (the private key,
-or its `.pub` when the key is held by `ssh-agent`):
+**Guide, when they have one.** Sign in with the key path they give (the
+private key, or its `.pub` when the key is held by `ssh-agent`):
 
 ```bash
 mimiry auth --key <key_path>
@@ -77,11 +114,13 @@ mimiry auth --key <key_path>
 
 `mimiry` remembers the key for that host, so **later commands need no `--key`**.
 Sign-in state is kept in `~/.mimiry/`, which is shared between shells and
-processes, so nothing has to be sourced or exported between commands.
+processes, so nothing has to be sourced or exported between commands. If the
+key is refused as not registered, continue as below with that key.
 
-**They do not have one.** The user registers a key from their own terminal. It
-is interactive (it waits for a code typed at the terminal), so **the user runs
-it**, not you. In Claude Code they can type it with a leading `!`:
+**Guide, when they do not have one.** The user registers a key from their own
+terminal. It is interactive (it waits for a code typed at the terminal), so
+**the user runs it**, not you. In Claude Code they can type it with a leading
+`!`:
 
 ```bash
 mimiry ssh register --title "<machine name>" --generate ~/.ssh/mimiry   # a new Ed25519 key
@@ -89,11 +128,15 @@ mimiry --key <existing_key> ssh register --title "<machine name>"       # or a k
 ```
 
 It prints a link. The user opens it, signs in to the portal and approves with
-their two-factor code (or a code sent by email). Then they follow the prompts in
-the terminal, and type in the confirmation code the page shows. Once the key is
-added, `mimiry` signs in with it and remembers it. If `mimiry` says the platform
-asks it to update, upgrade it the way it was installed, then run the command
-again.
+their two-factor code (or a code sent by email). The page then shows a
+confirmation code, which the user types into the terminal where the command is
+waiting. Once the key is added, `mimiry` signs in with it and remembers it. If
+`mimiry` says the platform asks it to update, upgrade it the way it was
+installed (`brew upgrade mimiry`, or the same `go install`), then run the
+command again.
+
+**Verify:** run `mimiry auth` again and tell the user which account they are
+signed in as. A key added to the wrong account shows up here.
 
 One key does two jobs: it signs in to Mimiry and it lets the user into their
 sessions over SSH.
@@ -183,7 +226,8 @@ questions at once, or ask something back. Use what they already said.
 
 ### What to gather
 
-1. **Signed in?** If not, see Part 1.
+1. **Set up?** Run Part 1's checks (`mimiry --version`, then `mimiry auth`);
+   ask only about what they show is missing.
 2. **Image**: what container to run. If they are unsure, suggest one:
    - PyTorch: `nvcr.io/nvidia/pytorch:24.01-py3`
    - TensorFlow: `nvcr.io/nvidia/tensorflow:24.01-tf2-py3`
@@ -342,9 +386,22 @@ the CLI parsed with `grep`. Both SDKs resolve the host, key and token exactly as
 
 ### Python
 
+**Code that talks to Mimiry from Python uses the SDK.** Install it into the
+project's own environment: its venv, or its uv or Poetry project (Python 3.11
+or later). Ask before installing if it is not already a dependency, and add it
+to the project's dependency file when there is one:
+
 ```bash
-pip install mimiry
+pip install mimiry          # inside the project's activated venv
+uv add mimiry               # a uv project
+poetry add mimiry           # a Poetry project
 ```
+
+The SDK carries its own copy of the `mimiry` binary and always calls that one,
+never whatever `mimiry` is on the PATH. So it needs no separate CLI install, and
+it does not replace one: the terminal command is still the Homebrew or Go
+install from Part 1. Never `pip install mimiry` outside a project environment
+to get the terminal command.
 
 ```python
 import mimiry
@@ -430,13 +487,13 @@ mimiry session wait "$id" || { mimiry session logs "$id"; exit 1; }
 
 | Message is about | What to do |
 |---|---|
-| No key / not signed in | `mimiry auth --key <path>`; no key on the account → Part 1 |
+| No key / not signed in | Part 1, Step 2: check with `mimiry auth`, then ask |
 | Key not registered | The user registers it with `mimiry ssh register` |
 | Insufficient balance | The account needs credit; show `mimiry balance` |
 | Quota exceeded | Show `mimiry quota`; end sessions that are no longer needed |
 | Nothing matches / no capacity | Widen the request (`--family`, a higher `--max-rate`, another location); check `mimiry availability` |
 | Session not running (logs, SSH) | `mimiry session status <id>`; wait with `mimiry session wait <id>` |
-| The platform asks the client to update | Upgrade `mimiry` (or `pip install -U mimiry`) |
+| The platform asks the client to update | Upgrade the way it was installed: `brew upgrade mimiry`, or the same `go install`; in a Python project, `pip install -U mimiry` (or `uv`/`poetry`) in that project's environment |
 | A machine already signed in to another host | Pass `--host` with the host the user means |
 
 ## Tips
