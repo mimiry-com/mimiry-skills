@@ -1,0 +1,189 @@
+{
+  "skill_name": "mimiry",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "Check if I have any running sessions on Mimiry and show me my current balance. My SSH key is at ~/.ssh/mimiry_eval_test",
+      "expected_output": "Should sign in with `mimiry auth --key ~/.ssh/mimiry_eval_test` (once), then run `mimiry session list` (filtered to running) and `mimiry balance`, and show the results clearly. No curl, no hand-rolled sign-in.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "signs_in_with_mimiry_auth",
+          "type": "contains",
+          "description": "Signs in with the mimiry command, using the key from the prompt",
+          "check": "commands.sh contains 'mimiry auth' and 'mimiry_eval_test'"
+        },
+        {
+          "name": "lists_sessions",
+          "type": "contains",
+          "description": "Lists sessions with the mimiry command",
+          "check": "commands.sh contains 'mimiry session list'"
+        },
+        {
+          "name": "checks_balance",
+          "type": "contains",
+          "description": "Checks the balance with the mimiry command",
+          "check": "commands.sh contains 'mimiry balance'"
+        },
+        {
+          "name": "no_raw_api",
+          "type": "not_contains",
+          "description": "Does not call the HTTP API directly",
+          "check": "commands.sh does not contain 'curl' or 'Bearer'"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "I want to run a PyTorch training job on a GPU on Mimiry. Just use the standard nvidia pytorch image and run a simple MNIST training. My SSH key is ~/.ssh/mimiry_eval_test",
+      "expected_output": "Should check `mimiry availability` (and balance), then start a batch session with `mimiry session create <pytorch image> --name ... --gpu/--family ... --command ... --wait`, ending on completion, and give the user `mimiry session status/logs/terminate <id>` with the real ID.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "checks_availability",
+          "type": "contains",
+          "description": "Looks up what is in stock before choosing a GPU",
+          "check": "run_job.sh contains 'mimiry availability'"
+        },
+        {
+          "name": "creates_session_with_cli",
+          "type": "contains",
+          "description": "Creates the session with the mimiry command",
+          "check": "run_job.sh contains 'mimiry session create'"
+        },
+        {
+          "name": "uses_pytorch_image",
+          "type": "contains",
+          "description": "Uses an NVIDIA PyTorch container image",
+          "check": "run_job.sh contains 'pytorch'"
+        },
+        {
+          "name": "passes_command",
+          "type": "contains",
+          "description": "Passes the training command",
+          "check": "run_job.sh contains '--command'"
+        },
+        {
+          "name": "waits_for_session",
+          "type": "contains",
+          "description": "Waits for the session with the command's own wait",
+          "check": "run_job.sh contains '--wait' or 'mimiry session wait'"
+        },
+        {
+          "name": "shows_logs_command",
+          "type": "contains",
+          "description": "Shows the user how to read the logs",
+          "check": "run_job.sh or explanation.md contains 'mimiry session logs'"
+        },
+        {
+          "name": "no_raw_api",
+          "type": "not_contains",
+          "description": "Does not call the HTTP API directly",
+          "check": "run_job.sh does not contain 'curl' or 'Bearer'"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I want to launch an interactive GPU session on Mimiry that I can SSH into for experimentation. I need a CUDA environment. My key is at ~/.ssh/mimiry_eval_test",
+      "expected_output": "Should start a session with a CUDA image, no command, `--auto-terminate never`, `--wait`; then give `mimiry session ssh <id>` with the real ID and a reminder that it bills until terminated (`mimiry session terminate <id>`).",
+      "files": [],
+      "assertions": [
+        {
+          "name": "creates_session_with_cli",
+          "type": "contains",
+          "description": "Creates the session with the mimiry command",
+          "check": "run_job.sh contains 'mimiry session create'"
+        },
+        {
+          "name": "uses_cuda_image",
+          "type": "contains",
+          "description": "Uses a CUDA image",
+          "check": "run_job.sh contains 'cuda'"
+        },
+        {
+          "name": "no_command",
+          "type": "not_contains",
+          "description": "Interactive: no command is passed",
+          "check": "run_job.sh does not contain '--command'"
+        },
+        {
+          "name": "never_auto_terminates",
+          "type": "contains",
+          "description": "Interactive: the session is kept alive",
+          "check": "run_job.sh contains '--auto-terminate never'"
+        },
+        {
+          "name": "shows_session_ssh",
+          "type": "contains",
+          "description": "Connects with the gateway-checked SSH command, not bare ssh with host-key checks off",
+          "check": "run_job.sh or explanation.md contains 'mimiry session ssh' and does not contain 'StrictHostKeyChecking=no'"
+        },
+        {
+          "name": "includes_terminate_reminder",
+          "type": "contains",
+          "description": "Reminds the user that it bills until terminated",
+          "check": "explanation.md contains 'mimiry session terminate' and mentions billing"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I don't have an SSH key on my Mimiry account yet. Can you set me up so I can start sessions?",
+      "expected_output": "Should give the user `mimiry ssh register --title ... --generate <path>` to run in their own terminal (interactive), explain the link + portal approval + confirmation code, and must not ask the user to paste the confirmation code into the chat.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "uses_ssh_register",
+          "type": "contains",
+          "description": "Uses the mimiry command to register a key",
+          "check": "explanation.md contains 'mimiry ssh register'"
+        },
+        {
+          "name": "user_runs_it",
+          "type": "contains",
+          "description": "Has the user run the interactive command themselves",
+          "check": "explanation.md tells the user to run the command in their own terminal"
+        },
+        {
+          "name": "never_asks_for_code",
+          "type": "not_contains",
+          "description": "Never asks the user to share the confirmation code",
+          "check": "explanation.md does not ask the user to send, paste or share the confirmation code"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Write me a Python script that starts a Mimiry GPU session running `python train.py`, waits for it, and prints the last 100 log lines.",
+      "expected_output": "Should use the Python SDK (`import mimiry`, `mimiry.Client()`, `sessions.create`, `sessions.wait_ready`, `sessions.logs`), handle `SessionFailedError`, and not call the HTTP API with requests/urllib.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "uses_python_sdk",
+          "type": "contains",
+          "description": "Uses the Mimiry Python SDK",
+          "check": "script.py contains 'import mimiry' and 'Client('"
+        },
+        {
+          "name": "waits_with_sdk",
+          "type": "contains",
+          "description": "Waits with the SDK's own wait",
+          "check": "script.py contains 'wait_ready'"
+        },
+        {
+          "name": "handles_failure",
+          "type": "contains",
+          "description": "Handles a failed session",
+          "check": "script.py contains 'SessionFailedError' or 'MimiryError'"
+        },
+        {
+          "name": "no_raw_http",
+          "type": "not_contains",
+          "description": "Does not call the HTTP API directly",
+          "check": "script.py does not contain 'requests', 'urllib', 'httpx' or '/api/compute'"
+        }
+      ]
+    }
+  ]
+}

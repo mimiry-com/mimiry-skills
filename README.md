@@ -4,61 +4,31 @@ Packaged [agent skills](https://skills.sh/) for the [Mimiry](https://mimiry.com)
 
 ## Install
 
-Install a specific skill:
-
 ```bash
-npx skills add mimiry-com/mimiry-skills@mimiry-softlaunch
+npx skills add mimiry-com/mimiry-skills@mimiry
 ```
 
 ## Available Skills
 
-### mimiry-softlaunch
+### mimiry
 
-Early-access skill for Mimiry's softlaunch GPU compute environment. This targets the early beta at `softlaunch.mimiry.com` — APIs, pricing, and features may change.
+Run GPU (and CPU) compute on Mimiry from your agent, using the [`mimiry` command and SDKs](https://github.com/mimiry-com/mimiry-sdk).
 
-**The skill let you:**
+**The skill lets you:**
 
 - Launch a GPU compute session from your agent
 - Train a model, run inference, or experiment on a GPU
 - Check your Mimiry balance, quota, or session status
-- SSH into a running container for interactive work
-- Manage sessions — view logs, list, get status, and terminate
-
-**Covers:**
-
-- Session lifecycle — create, poll, monitor, terminate
-- GPU image selection — PyTorch, TensorFlow, CUDA, or custom container images
-- SSH signature-based authentication with the Mimiry API
-- Balance and quota management
-- Interactive and batch job workflows
-- `mirc` CLI helper for managing sessions outside your agent
+- SSH into a running session, or copy files in and out of it
+- Manage sessions and volumes: logs, list, status, terminate
+- Write scripts and programs against Mimiry with the Python or Go SDK
 
 **Prerequisites:**
 
-- An SSH key registered at [softlaunch.mimiry.com](https://softlaunch.mimiry.com)
-- `curl`, `jq`, `ssh-keygen`, and `openssl`
-- You need to be invited, in order to register in the softlaunch release
+- The `mimiry` command: `brew install mimiry-com/tap/mimiry` (after `brew trust mimiry-com/tap`), or `pip install mimiry`, or `go install github.com/mimiry-com/mimiry-sdk/cmd/mimiry@latest`
+- A Mimiry account. No SSH key on it yet? `mimiry ssh register --title "Laptop" --generate ~/.ssh/mimiry` adds one, confirmed in the portal.
 
-### mirc CLI
-
-The `mimiry-softlaunch` skill bundles `mirc`, a standalone CLI for managing sessions directly from your terminal. After installing the skill, add an alias:
-
-```bash
-alias mirc='~/.agents/skills/mimiry-softlaunch/scripts/mirc.sh'
-```
-
-```
-mirc auth --key ~/.ssh/mimiry       # Authenticate (required on first use)
-mirc list                           # List all sessions
-mirc list --state started           # Filter by state
-mirc status <session_id>            # Session details
-mirc logs <session_id> -n 100       # Tail logs
-mirc ssh <session_id>               # SSH into a running session
-mirc terminate <session_id>         # Terminate a session
-mirc balance                        # Check account balance
-```
-
-The `--key` flag is only needed once — the path is cached for subsequent calls. Tokens are cached and auto-refreshed.
+Sign in once with `mimiry auth --key <your key>`; `mimiry help` lists every command.
 
 ## License
 
